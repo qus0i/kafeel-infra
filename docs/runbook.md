@@ -132,6 +132,29 @@ and redeploy the API. Check: `curl https://staging-files.<domain>/health`.
 Changing the key only breaks links already handed out (they last 15 minutes);
 stored images are not affected.
 
+## 7. Sign-in providers and auth emails
+
+Set these in each `compose/app/<env>.api.env`, then redeploy the API.
+
+- **Resend** (password-reset and email-confirmation codes): create an account,
+  add a sending domain such as `mail.<domain>`, and add the DNS records Resend
+  shows in Cloudflare (DNS only, not proxied). When Resend says "Verified",
+  create an API key with "Sending access" and set `RESEND_API_KEY` and
+  `EMAIL_FROM=Kafeel <no-reply@mail.<domain>>`. Without them the API refuses
+  reset requests, so set them before real users sign up. Check: "Forgot your
+  password?" in the app sends an email.
+- **Google**: in Google Cloud Console create a project, configure the OAuth
+  consent screen (app name, support email, the `<domain>` as authorised
+  domain), then Credentials → Create OAuth client ID → "Web application" with
+  the authorised redirect URI `https://<api host>/api/auth/callback/google`
+  (one per environment, or one client with both URIs). Put the client id and
+  secret in `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`. Publish the consent
+  screen ("In production") before release, otherwise only test users can sign in.
+- **Apple**: in the Apple Developer account, Identifiers → the sponsor bundle
+  id → enable "Sign in with Apple". EAS picks up the capability from the app
+  config on the next iOS build. `APPLE_BUNDLE_IDS` is that bundle id; no key or
+  secret is needed because the app signs in natively.
+
 ## Before the domain exists (temporary staging)
 
 Until the real domain is bought, staging runs on free `sslip.io` names that point
