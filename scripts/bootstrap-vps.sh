@@ -33,7 +33,15 @@ echo "== deploy user"
 if ! id "$DEPLOY_USER" >/dev/null 2>&1; then
   adduser --disabled-password --gecos "" "$DEPLOY_USER"
 fi
-usermod -aG docker "$DEPLOY_USER"
+usermod -aG docker,sudo "$DEPLOY_USER"
+# SSH stays key-only; this password is only asked by sudo, since root login is
+# turned off below and the deploy user is the way in for admin tasks.
+if passwd -S "$DEPLOY_USER" | awk '{exit ($2 == "P") ? 0 : 1}'; then
+  echo "$DEPLOY_USER already has a sudo password"
+else
+  echo "Set a sudo password for $DEPLOY_USER (keep it in your password manager):"
+  passwd "$DEPLOY_USER"
+fi
 install -d -m 700 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "/home/$DEPLOY_USER/.ssh"
 echo "$DEPLOY_PUBKEY" >"/home/$DEPLOY_USER/.ssh/authorized_keys"
 chown "$DEPLOY_USER:$DEPLOY_USER" "/home/$DEPLOY_USER/.ssh/authorized_keys"
@@ -87,3 +95,4 @@ install -d -m 700 /opt/kafeel/certs /etc/kafeel
 echo
 echo "Done. Before closing this session, test in a new terminal:"
 echo "  ssh -p $SSH_PORT $DEPLOY_USER@<server-ip>"
+echo "  sudo -v    # confirms the sudo password works"

@@ -33,7 +33,9 @@ SSH_PORT=<port> DEPLOY_USER=deploy DEPLOY_PUBKEY="<your public key>" \
 ```
 
 Then, from a new terminal and before closing the root session:
-`ssh -p <port> deploy@<server-ip>`. After that, root login and passwords are off.
+`ssh -p <port> deploy@<server-ip>` and `sudo -v`. After that, root login and SSH
+passwords are off; admin tasks run as `deploy` with `sudo` (the script asks you to
+set deploy's sudo password).
 
 Enable Contabo's automatic snapshots in the Contabo panel as a second layer.
 
@@ -59,7 +61,7 @@ For each of `staging` and `production`:
 cp compose/app/staging.env.example compose/app/staging.env
 cp compose/app/staging.api.env.example compose/app/staging.api.env
 chmod 600 compose/app/staging*.env
-nano compose/app/staging.env          # POSTGRES_PASSWORD: openssl rand -base64 32
+nano compose/app/staging.env          # POSTGRES_PASSWORD: openssl rand -hex 32 (URL-safe)
 echo "<github token with read:packages>" | docker login ghcr.io -u <github-user> --password-stdin
 scripts/deploy.sh staging <image-tag>
 ```

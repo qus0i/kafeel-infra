@@ -27,6 +27,13 @@ trap 'rm -rf "$tmp"' EXIT
 log "downloading $FILE"
 rclone copyto "$BACKUP_REMOTE/db/$src_env/$FILE" "$tmp/$FILE"
 
+# Decrypt and decompress fully BEFORE touching the database, so a wrong key or
+# a corrupt file fails here and leaves the current database untouched.
+log "decrypting and checking the backup"
+age -d -i "$KEY" "$tmp/$FILE" | gunzip >"$tmp/restore.sql"
+grep -q "PostgreSQL database dump complete" "$tmp/restore.sql" \
+  || die "backup looks incomplete (no end-of-dump marker); database left untouched"
+
 log "stopping api"
 app_compose stop api
 
@@ -37,9 +44,8 @@ app_compose exec -T postgres sh -c \
 
 log "restoring into $ENV_NAME"
 # shellcheck disable=SC2016 # expanded inside the container
-age -d -i "$KEY" "$tmp/$FILE" \
-  | gunzip \
-  | app_compose exec -T postgres sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null
+app_compose exec -T postgres sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+  <"$tmp/restore.sql" >/dev/null
 
 log "starting api"
 app_compose up -d --wait api

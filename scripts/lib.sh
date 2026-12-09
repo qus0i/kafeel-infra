@@ -17,6 +17,12 @@ require_env() {
   ENV_FILE="$INFRA_DIR/compose/app/$ENV_NAME.env"
   PROJECT="kafeel-$ENV_NAME"
   [[ -f "$ENV_FILE" ]] || die "missing $ENV_FILE (copy it from $ENV_NAME.env.example)"
+
+  # POSTGRES_PASSWORD is placed inside DATABASE_URL, so it must not need URL encoding.
+  local pw
+  pw="$(sed -n 's/^POSTGRES_PASSWORD=//p' "$ENV_FILE")"
+  [[ "$pw" =~ ^[A-Za-z0-9._~-]+$ ]] \
+    || die "POSTGRES_PASSWORD in $ENV_FILE must use only letters, digits and . _ ~ - (try: openssl rand -hex 32)"
 }
 
 app_compose() {
