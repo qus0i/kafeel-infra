@@ -155,6 +155,24 @@ Set these in each `compose/app/<env>.api.env`, then redeploy the API.
   config on the next iOS build. `APPLE_BUNDLE_IDS` is that bundle id; no key or
   secret is needed because the app signs in natively.
 
+## 8. Chat translation
+
+Set these in each `compose/app/<env>.api.env`, then redeploy the API. Without
+them messages are delivered untranslated.
+
+- **Azure Translator**: in the Azure portal create a "Translator" resource,
+  pricing tier F0 (free, 2 million characters a month), region e.g. "West
+  Europe". From "Keys and Endpoint" copy Key 1 to `AZURE_TRANSLATOR_KEY` and the
+  location to `AZURE_TRANSLATOR_REGION` (e.g. `westeurope`).
+- **Google Translate** (Oromo and Twi only): in the Google Cloud project enable
+  "Cloud Translation API", then Credentials → Create credentials → API key,
+  restricted to that API. Put it in `GOOGLE_TRANSLATE_API_KEY`. Billing must be
+  on; the first 500,000 characters a month are free.
+- Check: send a chat message between an Arabic-language sponsor and an
+  English-language worker; the worker sees it in English with "Show original".
+- Real-time messages use a WebSocket at `/realtime` on the API host; Caddy and
+  Cloudflare pass it through without extra settings.
+
 ## Before the domain exists (temporary staging)
 
 Until the real domain is bought, staging runs on free `sslip.io` names that point
