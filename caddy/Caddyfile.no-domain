@@ -1,0 +1,31 @@
+# Temporary setup for before the real domain exists.
+# DOMAIN is <server-ip-with-dashes>.sslip.io (e.g. 203-0-113-10.sslip.io): sslip.io
+# answers every name under it with that IP, so no DNS setup is needed. Caddy gets
+# a Let's Encrypt certificate for each name over port 80.
+#
+# Uptime Kuma is not exposed here: its first visit creates the admin account, so
+# it stays private until the real domain and Cloudflare are in front of it.
+# Switch to the main Caddyfile (CADDYFILE=Caddyfile in edge.env) once the domain is ready.
+
+(common) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}
+
+api.{$DOMAIN} {
+	import common
+	reverse_proxy api-production:3000
+}
+
+staging-api.{$DOMAIN} {
+	import common
+	reverse_proxy api-staging:3000
+}
+
+rtc.{$DOMAIN} {
+	import common
+	reverse_proxy livekit:7880
+}

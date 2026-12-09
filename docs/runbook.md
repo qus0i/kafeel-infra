@@ -132,6 +132,30 @@ and redeploy the API. Check: `curl https://staging-files.<domain>/health`.
 Changing the key only breaks links already handed out (they last 15 minutes);
 stored images are not affected.
 
+## Before the domain exists (temporary staging)
+
+Until the real domain is bought, staging runs on free `sslip.io` names that point
+at the server IP, with Let's Encrypt certificates. No Cloudflare, no R2, so
+receipt uploads are off (`FILES_URL` empty).
+
+```bash
+cd /opt/kafeel/infra
+# edge.env: DOMAIN=<ip-with-dashes>.sslip.io, CADDYFILE=Caddyfile.no-domain,
+# ACME_EMAIL empty, LIVEKIT_KEYS from `docker run --rm livekit/livekit-server generate-keys`
+docker compose -p kafeel-edge -f compose/edge/compose.yml --env-file compose/edge/edge.env up -d caddy livekit
+
+# staging.env: API_IMAGE=kafeel-api, POSTGRES_PASSWORD=$(openssl rand -hex 32)
+# staging.api.env: BETTER_AUTH_SECRET=$(openssl rand -base64 32),
+#   BETTER_AUTH_URL=https://staging-api.<DOMAIN>, FILES_URL and FILES_SIGNING_KEY removed
+TAG=$(scripts/build-api.sh main | tail -1)
+scripts/deploy.sh staging "$TAG"
+curl -fsS https://staging-api.<DOMAIN>/health
+```
+
+Uptime Kuma is not exposed in this mode (its first visit creates the admin).
+When the domain is ready: do section 1, set `DOMAIN` and `CADDYFILE=Caddyfile`
+in edge.env, update `BETTER_AUTH_URL`, and restart the edge stack.
+
 ## Later hardening
 
 - Allow 443/tcp only from Cloudflare's IP ranges for the proxied hosts (rtc

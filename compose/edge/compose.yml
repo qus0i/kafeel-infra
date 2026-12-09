@@ -13,9 +13,10 @@ services:
       - "443:443/udp"
     environment:
       DOMAIN: ${DOMAIN:?set DOMAIN in edge.env}
-      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in edge.env}
+      ACME_EMAIL: ${ACME_EMAIL:-}
     volumes:
-      - ../../caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Caddyfile (Cloudflare domain) or Caddyfile.no-domain (temporary sslip.io names).
+      - ../../caddy/${CADDYFILE:-Caddyfile}:/etc/caddy/Caddyfile:ro
       - ${ORIGIN_CERT_DIR:-/opt/kafeel/certs}:/certs:ro
       - caddy_data:/data
       - caddy_config:/config

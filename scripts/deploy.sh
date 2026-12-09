@@ -11,8 +11,15 @@ TAG="${2:-}"
 
 export API_TAG="$TAG"
 
-log "pulling $TAG for $ENV_NAME"
-app_compose --profile migrate pull api migrate
+API_IMAGE="$(sed -n 's/^API_IMAGE=//p' "$ENV_FILE")"
+if [[ "$API_IMAGE" == */* ]]; then
+  log "pulling $TAG for $ENV_NAME"
+  app_compose --profile migrate pull api migrate
+else
+  # A local image built by scripts/build-api.sh: nothing to pull.
+  docker image inspect "$API_IMAGE:$TAG" >/dev/null 2>&1 \
+    || die "image $API_IMAGE:$TAG not found; build it with scripts/build-api.sh"
+fi
 
 log "starting database"
 app_compose up -d --wait postgres
