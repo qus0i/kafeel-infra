@@ -1,0 +1,44 @@
+# DOMAIN comes from compose/edge/edge.env.
+#
+# api / staging-api / status are proxied by Cloudflare (orange cloud), so they use
+# the Cloudflare Origin Certificate and Cloudflare SSL mode "Full (strict)".
+# rtc is DNS-only (grey cloud) because Cloudflare does not pass WebRTC, so Caddy
+# gets a public certificate for it automatically.
+{
+	email {$ACME_EMAIL}
+}
+
+(origin_tls) {
+	tls /certs/origin.pem /certs/origin-key.pem
+}
+
+(common) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+}
+
+api.{$DOMAIN} {
+	import origin_tls
+	import common
+	reverse_proxy api-production:3000
+}
+
+staging-api.{$DOMAIN} {
+	import origin_tls
+	import common
+	reverse_proxy api-staging:3000
+}
+
+status.{$DOMAIN} {
+	import origin_tls
+	import common
+	reverse_proxy uptime-kuma:3001
+}
+
+rtc.{$DOMAIN} {
+	import common
+	reverse_proxy livekit:7880
+}

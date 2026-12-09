@@ -1,0 +1,17 @@
+# LiveKit server config. API keys come from the LIVEKIT_KEYS environment variable,
+# never from this file. Signalling (7880) is served through Caddy at rtc.<domain>.
+port: 7880
+log_level: info
+rtc:
+  tcp_port: 7881
+  udp_port: 7882
+  use_external_ip: true
+turn:
+  # Embedded TURN helps workers on restrictive mobile networks. Turn it on once
+  # the real domain is known: set enabled: true and domain: rtc.<domain>.
+  enabled: false
+  udp_port: 3478
+room:
+  # Screen-share rooms are one worker publishing to one sponsor.
+  max_participants: 2
+  empty_timeout: 60

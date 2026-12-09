@@ -1,0 +1,59 @@
+# One application environment: its own database and API.
+# The same file runs twice on the server, once per environment:
+#   docker compose -p kafeel-staging    -f compose/app/compose.yml --env-file compose/app/staging.env up -d
+#   docker compose -p kafeel-production -f compose/app/compose.yml --env-file compose/app/production.env up -d
+# scripts/deploy.sh wraps this.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-kafeel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-kafeel}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kafeel}"]
+      interval: 10s
+      retries: 10
+    networks: [internal]
+    # No published ports: the database is reachable only from this stack.
+
+  migrate:
+    image: ${API_IMAGE:?set API_IMAGE}:${API_TAG:?set API_TAG}
+    profiles: [migrate]
+    command: ["node", "dist/migrate.js"]
+    env_file: ${API_ENV_FILE:?set API_ENV_FILE}
+    environment: &api-env
+      NODE_ENV: ${APP_ENV:?set APP_ENV}
+      APP_VERSION: ${API_TAG}
+      DATABASE_URL: postgres://${POSTGRES_USER:-kafeel}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-kafeel}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [internal]
+
+  api:
+    image: ${API_IMAGE}:${API_TAG}
+    restart: unless-stopped
+    env_file: ${API_ENV_FILE}
+    environment: *api-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      internal: {}
+      edge:
+        # Caddy reaches this API as api-staging:3000 or api-production:3000.
+        aliases: ["api-${APP_ENV}"]
+
+networks:
+  internal: {}
+  edge:
+    external: true
+    name: edge
+
+volumes:
+  pgdata:
