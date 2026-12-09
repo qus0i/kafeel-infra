@@ -12,6 +12,10 @@ turn:
   enabled: false
   udp_port: 3478
 room:
+  # Rooms exist only while the API says so: it creates one when the worker
+  # accepts and deletes it when either side ends, so an old token cannot
+  # reopen a finished session.
+  auto_create: false
   # Screen-share rooms are one worker publishing to one sponsor.
   max_participants: 2
   empty_timeout: 60
