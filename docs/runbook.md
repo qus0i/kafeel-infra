@@ -1,0 +1,88 @@
+# Server setup runbook
+
+Steps to take a fresh VPS to a running staging and production. Each step lists
+what must exist first. Nothing here has been run yet: the server and the
+Cloudflare account do not exist at the time of writing.
+
+## 1. Accounts and DNS (Cloudflare)
+
+1. Add the domain to Cloudflare.
+2. DNS records, all pointing to the VPS IP:
+
+   | Name | Proxy | Why |
+   | --- | --- | --- |
+   | `api` | Proxied | Production API |
+   | `staging-api` | Proxied | Staging API |
+   | `status` | Proxied | Uptime Kuma |
+   | `rtc` | **DNS only** | LiveKit; Cloudflare does not pass WebRTC |
+
+3. SSL/TLS mode: **Full (strict)**.
+4. SSL/TLS → Origin Server → Create certificate for `*.<domain>` and `<domain>`.
+   Save the two files on the server as `/opt/kafeel/certs/origin.pem` and
+   `/opt/kafeel/certs/origin-key.pem` (`chmod 600`).
+5. R2: create buckets `kafeel-files-staging`, `kafeel-files-production` and
+   `kafeel-backups`, and an R2 API token for rclone limited to them.
+
+## 2. Server hardening (Ubuntu 24.04)
+
+```bash
+# as root, on the new server
+git clone <this repo> /opt/kafeel/infra
+SSH_PORT=<port> DEPLOY_USER=deploy DEPLOY_PUBKEY="<your public key>" \
+  bash /opt/kafeel/infra/scripts/bootstrap-vps.sh
+```
+
+Then, from a new terminal and before closing the root session:
+`ssh -p <port> deploy@<server-ip>`. After that, root login and passwords are off.
+
+Enable Contabo's automatic snapshots in the Contabo panel as a second layer.
+
+## 3. Shared services
+
+```bash
+cd /opt/kafeel/infra
+cp compose/edge/edge.env.example compose/edge/edge.env && chmod 600 compose/edge/edge.env
+docker run --rm livekit/livekit-server generate-keys   # paste into LIVEKIT_KEYS
+nano compose/edge/edge.env
+docker compose -p kafeel-edge -f compose/edge/compose.yml --env-file compose/edge/edge.env up -d
+```
+
+Open `https://status.<domain>`, create the Uptime Kuma admin account straight
+away, and add monitors for `https://api.<domain>/health` and
+`https://staging-api.<domain>/health`.
+
+## 4. Application environments
+
+For each of `staging` and `production`:
+
+```bash
+cp compose/app/staging.env.example compose/app/staging.env
+cp compose/app/staging.api.env.example compose/app/staging.api.env
+chmod 600 compose/app/staging*.env
+nano compose/app/staging.env          # POSTGRES_PASSWORD: openssl rand -base64 32
+echo "<github token with read:packages>" | docker login ghcr.io -u <github-user> --password-stdin
+scripts/deploy.sh staging <image-tag>
+```
+
+## 5. Backups
+
+```bash
+age-keygen -o kafeel-backup-key.txt     # on YOUR computer, not the server
+# keep that file safe (password manager); copy only the public key (age1...)
+sudo cp scripts/backup.env.example /etc/kafeel/backup.env && sudo chmod 600 /etc/kafeel/backup.env
+sudo nano /etc/kafeel/backup.env
+sudo rclone config                      # remote "r2", type s3, provider Cloudflare
+sudo scripts/backup-db.sh production    # test once by hand
+sudo cp cron/kafeel.cron /etc/cron.d/kafeel
+```
+
+Once a month, restore the latest production backup into staging and check the
+app works against it:
+`scripts/restore-db.sh staging <backup-name> ~/kafeel-backup-key.txt`.
+
+## Later hardening
+
+- Allow 443/tcp only from Cloudflare's IP ranges for the proxied hosts (rtc
+  needs to stay open, so this means splitting rtc onto its own port or IP).
+- Turn on LiveKit's embedded TURN (`livekit/livekit.yaml`) once the domain is
+  known.

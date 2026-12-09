@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: ShellCheck
+        run: shellcheck -x scripts/*.sh
+
+      - name: Validate compose files with the example env files
+        run: |
+          cp compose/edge/edge.env.example compose/edge/edge.env
+          docker compose -f compose/edge/compose.yml --env-file compose/edge/edge.env config -q
+          for e in staging production; do
+            cp compose/app/$e.env.example compose/app/$e.env
+            cp compose/app/$e.api.env.example compose/app/$e.api.env
+            docker compose -p kafeel-$e -f compose/app/compose.yml --env-file compose/app/$e.env config -q
+          done
+
+      - name: Validate Caddyfile
+        run: |
+          mkdir -p /tmp/certs
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=example.com" \
+            -keyout /tmp/certs/origin-key.pem -out /tmp/certs/origin.pem
+          docker run --rm -e DOMAIN=example.com -e ACME_EMAIL=ops@example.com \
+            -v "$PWD/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" -v /tmp/certs:/certs:ro \
+            caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile

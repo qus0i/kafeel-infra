@@ -1,0 +1,8 @@
+# Install with: sudo cp cron/kafeel.cron /etc/cron.d/kafeel  (paths assume the repo is at /opt/kafeel/infra)
+# Times are server time (UTC).
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+15 1 * * * root /opt/kafeel/infra/scripts/backup-db.sh production   >> /var/log/kafeel-backup.log 2>&1
+30 1 * * * root /opt/kafeel/infra/scripts/backup-files.sh production >> /var/log/kafeel-backup.log 2>&1
+45 1 * * * root /opt/kafeel/infra/scripts/backup-db.sh staging      >> /var/log/kafeel-backup.log 2>&1

@@ -1,0 +1,54 @@
+# Shared services for both environments: the reverse proxy, LiveKit and monitoring.
+# Run once per server:
+#   docker compose -p kafeel-edge -f compose/edge/compose.yml --env-file compose/edge/edge.env up -d
+name: kafeel-edge
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in edge.env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in edge.env}
+    volumes:
+      - ../../caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${ORIGIN_CERT_DIR:-/opt/kafeel/certs}:/certs:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [edge]
+
+  livekit:
+    image: livekit/livekit-server:${LIVEKIT_VERSION:-latest}
+    restart: unless-stopped
+    command: --config /etc/livekit.yaml
+    environment:
+      # "apikey: secret" pairs; kept out of livekit.yaml so the file has no secrets.
+      LIVEKIT_KEYS: ${LIVEKIT_KEYS:?set LIVEKIT_KEYS in edge.env}
+    volumes:
+      - ../../livekit/livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      # Signalling goes through Caddy on 443. Media needs these direct ports.
+      - "7881:7881/tcp"
+      - "7882:7882/udp"
+      - "3478:3478/udp"
+    networks: [edge]
+
+  uptime-kuma:
+    image: louislam/uptime-kuma:2
+    restart: unless-stopped
+    volumes:
+      - uptime_kuma:/app/data
+    networks: [edge]
+
+networks:
+  edge:
+    name: edge
+
+volumes:
+  caddy_data:
+  caddy_config:
+  uptime_kuma:
