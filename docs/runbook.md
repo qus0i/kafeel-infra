@@ -16,6 +16,9 @@ Cloudflare account do not exist at the time of writing.
    | `status` | Proxied | Uptime Kuma |
    | `rtc` | **DNS only** | LiveKit; Cloudflare does not pass WebRTC |
 
+   The files Worker gets its own hostnames (`files`, `staging-files`) as
+   Worker custom domains in step 6, not as records pointing to the VPS.
+
 3. SSL/TLS mode: **Full (strict)**.
 4. SSL/TLS → Origin Server → Create certificate for `*.<domain>` and `<domain>`.
    Save the two files on the server as `/opt/kafeel/certs/origin.pem` and
@@ -62,7 +65,8 @@ cp compose/app/staging.env.example compose/app/staging.env
 cp compose/app/staging.api.env.example compose/app/staging.api.env
 chmod 600 compose/app/staging*.env
 nano compose/app/staging.env          # POSTGRES_PASSWORD: openssl rand -hex 32 (URL-safe)
-nano compose/app/staging.api.env      # BETTER_AUTH_SECRET: openssl rand -base64 32, BETTER_AUTH_URL
+nano compose/app/staging.api.env      # BETTER_AUTH_SECRET: openssl rand -base64 32, BETTER_AUTH_URL,
+                                      # FILES_URL and FILES_SIGNING_KEY (step 6)
 echo "<github token with read:packages>" | docker login ghcr.io -u <github-user> --password-stdin
 scripts/deploy.sh staging <image-tag>
 scripts/create-admin.sh staging <admin-email> "<admin name>"   # asks for the password
@@ -87,6 +91,27 @@ sudo cp cron/kafeel.cron /etc/cron.d/kafeel
 Once a month, restore the latest production backup into staging and check the
 app works against it:
 `scripts/restore-db.sh staging <backup-name> ~/kafeel-backup-key.txt`.
+
+## 6. Files Worker (salary receipts in R2)
+
+Receipt images never pass through the VPS: the API signs short-lived URLs and
+the phone talks to a Cloudflare Worker in front of the private R2 bucket. The
+Worker's code is `apps/files-worker` in kafeel-platform. For each environment:
+
+```bash
+# on your computer, in kafeel-platform, after `npx wrangler login`
+openssl rand -base64 32                       # the environment's FILES_SIGNING_KEY
+pnpm --filter @kafeel/files-worker exec wrangler secret put FILES_SIGNING_KEY --env staging
+pnpm --filter @kafeel/files-worker deploy:staging
+```
+
+Then in Cloudflare → Workers → `kafeel-files-staging` → Settings → Domains,
+add the custom domain `staging-files.<domain>`. Put the same key and
+`FILES_URL=https://staging-files.<domain>` in `compose/app/staging.api.env`
+and redeploy the API. Check: `curl https://staging-files.<domain>/health`.
+
+Changing the key only breaks links already handed out (they last 15 minutes);
+stored images are not affected.
 
 ## Later hardening
 
