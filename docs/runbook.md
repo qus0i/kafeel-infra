@@ -62,9 +62,15 @@ cp compose/app/staging.env.example compose/app/staging.env
 cp compose/app/staging.api.env.example compose/app/staging.api.env
 chmod 600 compose/app/staging*.env
 nano compose/app/staging.env          # POSTGRES_PASSWORD: openssl rand -hex 32 (URL-safe)
+nano compose/app/staging.api.env      # BETTER_AUTH_SECRET: openssl rand -base64 32, BETTER_AUTH_URL
 echo "<github token with read:packages>" | docker login ghcr.io -u <github-user> --password-stdin
 scripts/deploy.sh staging <image-tag>
+scripts/create-admin.sh staging <admin-email> "<admin name>"   # asks for the password
 ```
+
+Use a different `BETTER_AUTH_SECRET` for staging and production. Changing it
+later signs every user out. Admin accounts exist only through
+`create-admin.sh`; the apps have no way to create one.
 
 ## 5. Backups
 
