@@ -75,6 +75,8 @@ if systemctl is-enabled ssh.socket >/dev/null 2>&1; then
   systemctl daemon-reload
   systemctl restart ssh.socket
 fi
+# With socket activation /run/sshd may not exist yet, and sshd -t needs it.
+install -d -m 755 /run/sshd
 sshd -t
 systemctl restart ssh
 
@@ -102,6 +104,17 @@ bantime = 1h
 CONF
 systemctl enable --now fail2ban
 systemctl restart fail2ban
+
+echo "== swap (${SWAP_SIZE:-2G})"
+if ! swapon --show | grep -q .; then
+  fallocate -l "${SWAP_SIZE:-2G}" /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile
+  swapon /swapfile
+  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >>/etc/fstab
+  echo 'vm.swappiness=10' >/etc/sysctl.d/90-kafeel-swap.conf
+  sysctl -p /etc/sysctl.d/90-kafeel-swap.conf
+fi
 
 echo "== folders"
 install -d -m 750 -o "$DEPLOY_USER" -g "$DEPLOY_USER" /opt/kafeel

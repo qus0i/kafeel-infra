@@ -1,8 +1,9 @@
 # Server setup runbook
 
 Steps to take a fresh VPS to a running staging and production. Each step lists
-what must exist first. Nothing here has been run yet: the server and the
-Cloudflare account do not exist at the time of writing.
+what must exist first. Section 2 (hardening) was run on the first server on
+2026-12-09; the rest
+waits for the domain.
 
 ## 1. Accounts and DNS (Cloudflare)
 
@@ -25,17 +26,35 @@ Cloudflare account do not exist at the time of writing.
 
 ## 2. Server hardening (Ubuntu 24.04)
 
+First get key-only root access without ever using the root password:
+
+1. On your computer: `ssh-keygen -t ed25519 -C kafeel-vps -f ~/.ssh/kafeel_vps`
+   (the private key never leaves that computer).
+2. Contabo panel → My Account → Secrets → SSH → add the `.pub` key.
+3. Contabo panel → VPS → ⋮ → Reset credentials → SSH-Key → pick that key.
+   It applies in a minute or two and keeps the server's data.
+
 ```bash
-# as root, on the new server
-git clone <this repo> /opt/kafeel/infra
-SSH_PORT=<port> DEPLOY_USER=deploy DEPLOY_PUBKEY="<your public key>" \
-  bash /opt/kafeel/infra/scripts/bootstrap-vps.sh
+# from your computer
+ssh -i ~/.ssh/kafeel_vps root@<server-ip>
+# then, as root on the server
+apt-get update && apt-get -y install git
+git clone https://github.com/qus0i/kafeel-infra.git /opt/kafeel/infra
+SSH_PORT=<port> DEPLOY_USER=deploy DEPLOY_SUDO_NOPASSWD=1 DEPLOY_PUBKEY="<your public key>" \
+  nohup bash /opt/kafeel/infra/scripts/bootstrap-vps.sh >/root/bootstrap.log 2>&1
+chown -R deploy:deploy /opt/kafeel/infra
 ```
 
+`DEPLOY_SUDO_NOPASSWD=1` skips the sudo password prompt so the script can run
+unattended; leave it out to set a sudo password instead. The script also adds a
+2 GB swapfile (`SWAP_SIZE` to change it). It is safe to run again.
+
 Then, from a new terminal and before closing the root session:
-`ssh -p <port> deploy@<server-ip>` and `sudo -v`. After that, root login and SSH
-passwords are off; admin tasks run as `deploy` with `sudo` (the script asks you to
-set deploy's sudo password).
+`ssh -i ~/.ssh/kafeel_vps -p <port> deploy@<server-ip> "sudo -n true"`. After
+that, root login and SSH passwords are off and port 22 is closed; admin tasks run
+as `deploy` with `sudo`. Check from outside that `root@` and password logins are
+refused. Add a `Host` entry with the port, user and key to `~/.ssh/config` so a
+plain `ssh kafeel-vps` works.
 
 Enable Contabo's automatic snapshots in the Contabo panel as a second layer.
 
