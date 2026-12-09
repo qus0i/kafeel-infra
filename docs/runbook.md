@@ -173,6 +173,21 @@ them messages are delivered untranslated.
 - Real-time messages use a WebSocket at `/realtime` on the API host; Caddy and
   Cloudflare pass it through without extra settings.
 
+## 9. Screen sharing (LiveKit)
+
+LiveKit runs in the edge stack (`rtc.<domain>`). The API only needs to mint
+tokens and close rooms:
+
+- In each `compose/app/<env>.api.env` set `LIVEKIT_URL=wss://rtc.<domain>` and
+  copy one pair from `LIVEKIT_KEYS` in `compose/edge/edge.env` (written as
+  `key: secret`) into `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET`. Staging and
+  production may share the pair; rooms are named per session, so they never mix.
+- Redeploy the API. Check: in the sponsor app open a worker, "Ask to see screen";
+  the worker accepts; the sponsor sees her screen; either side stops it.
+- Nothing is recorded: there is no Egress service, and the API never asks for one.
+- Media uses ports 7881/tcp, 7882/udp (and 3478/udp once TURN is on); keep them
+  open in ufw.
+
 ## Before the domain exists (temporary staging)
 
 Until the real domain is bought, staging runs on free `sslip.io` names that point
