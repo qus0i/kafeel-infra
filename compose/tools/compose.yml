@@ -1,0 +1,23 @@
+# Admin tools for the server owner. Nothing here is reachable from the internet:
+# ports are bound to 127.0.0.1 and opened from your own computer through SSH:
+#   ssh -N -L 9443:127.0.0.1:9443 kafeel-vps      then open https://localhost:9443
+# Start/update:
+#   docker compose -p kafeel-tools -f compose/tools/compose.yml up -d
+name: kafeel-tools
+
+services:
+  # Portainer CE: web UI for the Docker containers (status, logs, restart,
+  # resource use). It controls Docker, which is root-equivalent, so it must stay
+  # on localhost. The first visit creates the admin account: do it right away.
+  portainer:
+    image: portainer/portainer-ce:${PORTAINER_VERSION:-lts}
+    restart: unless-stopped
+    command: ["--http-disabled"]
+    ports:
+      - "127.0.0.1:9443:9443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+
+volumes:
+  portainer_data:
