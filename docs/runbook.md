@@ -179,27 +179,37 @@ Uptime Kuma is not exposed in this mode (its first visit creates the admin).
 When the domain is ready: do section 1, set `DOMAIN` and `CADDYFILE=Caddyfile`
 in edge.env, update `BETTER_AUTH_URL`, and restart the edge stack.
 
-## Admin panel (Portainer)
+## Admin panels (Portainer + Cockpit)
 
-Portainer CE shows every container with its status, logs, CPU and memory, and
-can restart one. It is bound to `127.0.0.1` on the server, so the only way in is
-an SSH tunnel from a computer that has the server key.
+Two web panels, both bound to `127.0.0.1` on the server, so the only way in is
+an SSH tunnel from a computer that has the server key:
+
+- **Portainer CE** (port 9443): every container with its status, logs, CPU and
+  memory; restart a container.
+- **Cockpit** (port 9090): the server itself: CPU/memory/disk graphs, system
+  logs, services, pending OS updates, a browser terminal.
 
 ```bash
 # on the server, once
 docker compose -p kafeel-tools -f compose/tools/compose.yml up -d
+sudo scripts/install-cockpit.sh
 ```
 
-On your computer: `ssh -N -L 9443:127.0.0.1:9443 kafeel-vps`, then open
-`https://localhost:9443` (accept the self-signed certificate warning). Create the
-admin user within 5 minutes of the first start, or Portainer locks setup and
-needs `docker restart kafeel-tools-portainer-1`. Keep its password in your
-password manager.
+On your computer, one tunnel for both:
+`ssh -N -L 9443:127.0.0.1:9443 -L 9090:127.0.0.1:9090 kafeel-vps`, then open
+`https://localhost:9443` and `https://localhost:9090` (accept the self-signed
+certificate warnings).
 
-Not installed on purpose: cPanel/Plesk (paid, built for shared hosting, would
-fight the Docker + Caddy setup), Coolify/CapRover/Dokploy (would take over
-deploys and the reverse proxy), Cockpit (another root login surface; Portainer
-plus SSH covers what we need).
+- Portainer: create the admin user within 5 minutes of the first start, or
+  Portainer locks setup and needs `docker restart kafeel-tools-portainer-1`.
+- Cockpit signs in with a Linux user and password. SSH stays key-only, so give
+  the deploy user a password only for Cockpit (and sudo prompts):
+  `ssh -t kafeel-vps sudo passwd deploy`. Root is refused.
+- Keep both passwords in your password manager.
+
+Not installed on purpose: cPanel/Plesk/aaPanel/CyberPanel (built for shared
+hosting, would fight the Docker + Caddy setup), Coolify/CapRover/Dokploy (would
+take over deploys and the reverse proxy).
 
 ## Later hardening
 
