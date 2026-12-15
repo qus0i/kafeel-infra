@@ -152,8 +152,13 @@ Set these in each `compose/app/<env>.api.env`, then redeploy the API.
   screen ("In production") before release, otherwise only test users can sign in.
 - **Apple**: in the Apple Developer account, Identifiers → the sponsor bundle
   id → enable "Sign in with Apple". EAS picks up the capability from the app
-  config on the next iOS build. `APPLE_BUNDLE_IDS` is that bundle id; no key or
-  secret is needed because the app signs in natively.
+  config on the next iOS build. `APPLE_BUNDLE_IDS` is that bundle id; signing
+  in needs no key because the app signs in natively.
+  Deleting an account must revoke its Apple tokens (Apple's account-deletion
+  rule): Keys → "+" → enable "Sign in with Apple" for the sponsor app id →
+  download the `.p8` (only once). Put the Team ID (top right of the account),
+  the key's Key ID and the `.p8` text (one line, `\n` for line breaks) in
+  `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, then redeploy the API.
 
 ## 8. Chat translation
 
