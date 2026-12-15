@@ -188,6 +188,25 @@ tokens and close rooms:
 - Media uses ports 7881/tcp, 7882/udp (and 3478/udp once TURN is on); keep them
   open in ufw.
 
+## 10. Push notifications (Firebase) and store pages
+
+Push on Android goes through Firebase Cloud Messaging; Expo's push service
+sends to it, so the API needs nothing new.
+
+- Firebase is added to the Google Cloud project `Kafeel` (Blaze plan; FCM is
+  free). Android apps registered: `com.kafeel.sponsor`, `com.kafeel.worker`.
+- `google-services.json` (both apps) is an EAS "file" environment variable
+  `GOOGLE_SERVICES_JSON` (visibility secret) on the sponsor and worker EAS
+  projects, for `preview` and `production`. The local copy stays in the
+  operator's secrets folder, never in git.
+- The FCM V1 service-account key is uploaded to each app's Android credentials
+  on expo.dev (Project → Credentials → Android → FCM V1 service account key).
+- iOS push (sponsor app) needs an APNs key from the Apple Developer account;
+  `eas build` creates it once that account exists.
+- Store listings link to the API's public pages: `/legal/privacy`,
+  `/legal/terms` and `/legal/delete-account` (`?lang=en` for English). Set
+  `LEGAL_OPERATOR` and `SUPPORT_EMAIL` in the API env file first.
+
 ## Before the domain exists (temporary staging)
 
 Until the real domain is bought, staging runs on free `sslip.io` names that point
