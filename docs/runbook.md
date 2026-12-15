@@ -212,6 +212,49 @@ sends to it, so the API needs nothing new.
   `/legal/terms` and `/legal/delete-account` (`?lang=en` for English). Set
   `LEGAL_OPERATOR` and `SUPPORT_EMAIL` in the API env file first.
 
+## 11. In-app subscription (App Store and Google Play)
+
+The sponsor subscription is sold inside the app through Apple and Google
+(store rules; platform decision 0005). One auto-renewing monthly product,
+id `kafeel_sponsor_monthly` (`STORE_PRODUCT_ID`), in both stores. Set the
+env below in `compose/app/<env>.api.env` and redeploy the API; each store
+turns on by itself once its variables are set.
+
+**App Store Connect** (Apple Developer account, Paid Apps agreement signed,
+bank and tax filled in):
+
+1. App → Subscriptions → create a group "Kafeel", then a subscription with
+   product id `kafeel_sponsor_monthly`, duration 1 month, the price, and a
+   display name and description in Arabic and English. Add the review
+   screenshot of the subscription card.
+2. App Information → copy the numeric Apple ID into `APPLE_APP_ID`.
+3. App Information → App Store Server Notifications → Version 2, both
+   Production and Sandbox URL:
+   `https://<api host>/v1/billing/store/apple/notifications`.
+4. Testing: Users and Access → Sandbox → add a sandbox tester; TestFlight and
+   App Review buy in the sandbox, which the API accepts.
+
+**Google Play Console** (payments profile set up):
+
+1. Monetize → Subscriptions → create `kafeel_sponsor_monthly` with a base
+   plan: monthly, auto-renewing, the price. Activate it.
+2. Google Cloud project `Kafeel`: enable "Google Play Android Developer API",
+   create a service account and a JSON key. In Play Console → Users and
+   permissions, invite the service account's email with "View financial data"
+   and "Manage orders and subscriptions". Put the JSON on one line in
+   `GOOGLE_PLAY_SERVICE_ACCOUNT`.
+3. Real-time notifications: Pub/Sub → create topic `play-billing`, grant
+   `google-play-developer-notifications@system.gserviceaccount.com` the
+   Publisher role on it, then a push subscription to
+   `https://<api host>/v1/billing/store/google/notifications?token=<GOOGLE_PLAY_RTDN_TOKEN>`.
+   In Play Console → Monetize → Monetization setup, set the topic
+   `projects/<project>/topics/play-billing` and send a test notification.
+4. Testing: Setup → License testing → add tester accounts; their purchases
+   are free and renew every few minutes.
+
+Keep `BILLING_GATEWAY=none` in production: store builds must not offer any
+other way to pay.
+
 ## Before the domain exists (temporary staging)
 
 Until the real domain is bought, staging runs on free `sslip.io` names that point
