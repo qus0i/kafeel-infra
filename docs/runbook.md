@@ -100,6 +100,23 @@ Use a different `BETTER_AUTH_SECRET` for staging and production. Changing it
 later signs every user out. Admin accounts exist only through
 `create-admin.sh`; the apps have no way to create one.
 
+Admins sign in through the sponsor app. The first sign-in asks for an
+authenticator app (Google Authenticator, Microsoft Authenticator, 1Password and
+the like): the password again, then add Kafeel to the app, type its first code,
+and keep the 8 backup codes it shows once. Admin screens stay closed until then.
+Do it right after `create-admin.sh`, because whoever signs in first with the
+password can set it up, and give the password to the admin privately.
+
+Lost phone: one of the backup codes goes in the code box instead (each works
+once; the admin can make new ones under "Sign-in security"). Lost phone and
+backup codes:
+
+```bash
+scripts/reset-admin-2fa.sh <staging|production> <admin-email>   # signs the admin out everywhere
+```
+
+The admin then signs in with the password and sets up the app again.
+
 ## 5. Backups
 
 ```bash
@@ -341,7 +358,8 @@ Order matters: each step needs the ones before it.
    automatically on every production deploy.
 7. Deploy the tag already tested on staging:
    `scripts/deploy.sh production sha-xxxxxxx`, then
-   `scripts/create-admin.sh production <email> "<name>"`.
+   `scripts/create-admin.sh production <email> "<name>"`, and the admin sets
+   up the authenticator app at the first sign-in (section 4).
 8. Backups (section 5) and monitors (section 12). Run
    `sudo scripts/backup-db.sh production` once by hand and see it in R2.
 9. EAS production builds with `EXPO_PUBLIC_API_URL=https://api.<domain>`
