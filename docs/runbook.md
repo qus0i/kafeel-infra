@@ -322,7 +322,12 @@ Order matters: each step needs the ones before it.
 
 1. Domain bought in Cloudflare; section 1 done (DNS records, Full (strict),
    origin certificate on the server). `ACME_EMAIL` set in `edge.env`.
-2. `scripts/use-domain.sh <domain> --check` passes.
+2. `scripts/use-domain.sh <domain> --check` passes. Compare the
+   `trusted_proxies` list at the top of `caddy/Caddyfile` with
+   <https://www.cloudflare.com/ips/> and add any new range: Caddy believes
+   the visitor address Cloudflare sends only from those ranges, and the API's
+   sign-in limits count per visitor, so visitors coming through a missing
+   range would share one limit. Check the list again once a year.
 3. Production files Worker deployed with its own key, custom domains
    `files.<domain>` and `staging-files.<domain>` added (section 6).
 4. `scripts/use-domain.sh <domain>`: Caddy moves to the domain, TURN goes on,
