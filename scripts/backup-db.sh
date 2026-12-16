@@ -5,14 +5,13 @@
 # Needs on the server:
 #   - age (https://github.com/FiloSottile/age) and the PUBLIC key in $BACKUP_AGE_RECIPIENT.
 #     The private key is kept off the server.
-#   - rclone with a remote named in $BACKUP_REMOTE (e.g. "r2-backup:kafeel-backups").
+#   - rclone; the "r2" remote comes from the R2_* keys in backup.env.
 # Settings come from /etc/kafeel/backup.env (see backup.env.example).
 # shellcheck source=scripts/lib.sh
 source "$(dirname "$0")/lib.sh"
 
 require_env "${1:-}"
-# shellcheck disable=SC1090,SC1091
-source "${BACKUP_CONFIG:-/etc/kafeel/backup.env}"
+load_backup_config
 : "${BACKUP_AGE_RECIPIENT:?}" "${BACKUP_REMOTE:?}"
 KEEP="${BACKUP_KEEP:-14}"
 
@@ -42,3 +41,6 @@ rclone lsf "$BACKUP_REMOTE/db/$ENV_NAME/" --files-only \
     done
 
 log "backup done"
+# e.g. PUSH_URL_DB_PRODUCTION in backup.env: Uptime Kuma alerts when it goes quiet.
+push_var="PUSH_URL_DB_${ENV_NAME^^}"
+report_ok "${!push_var:-}"

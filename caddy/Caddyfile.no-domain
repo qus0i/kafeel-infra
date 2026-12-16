@@ -7,6 +7,15 @@
 # it stays private until the real domain and Cloudflare are in front of it.
 # Switch to the main Caddyfile (CADDYFILE=Caddyfile in edge.env) once the domain is ready.
 
+# No proxy in front here: the API gets the connecting address, never a header
+# the client sent, so the rate limits cannot be dodged with a fake IP.
+(api_proxy) {
+	reverse_proxy {args[0]} {
+		header_up CF-Connecting-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+	}
+}
+
 (common) {
 	encode zstd gzip
 	header {
@@ -17,20 +26,12 @@
 
 api.{$DOMAIN} {
 	import common
-	reverse_proxy api-production:3000 {
-		# The connecting address, replacing whatever the visitor wrote: the API
-		# reads only this header for its rate limits.
-		header_up X-Forwarded-For {client_ip}
-	}
+	import api_proxy api-production:3000
 }
 
 staging-api.{$DOMAIN} {
 	import common
-	reverse_proxy api-staging:3000 {
-		# The connecting address, replacing whatever the visitor wrote: the API
-		# reads only this header for its rate limits.
-		header_up X-Forwarded-For {client_ip}
-	}
+	import api_proxy api-staging:3000
 }
 
 rtc.{$DOMAIN} {

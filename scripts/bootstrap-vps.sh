@@ -92,6 +92,7 @@ ufw allow 443/udp
 ufw allow 7881/tcp   # LiveKit media over TCP
 ufw allow 7882/udp   # LiveKit media over UDP
 ufw allow 3478/udp   # LiveKit TURN
+ufw allow 30000:30099/udp   # LiveKit TURN relay ports
 ufw --force enable
 
 echo "== fail2ban"
@@ -106,9 +107,7 @@ systemctl enable --now fail2ban
 systemctl restart fail2ban
 
 echo "== swap (${SWAP_SIZE:-2G})"
-# grep reads a here-string, not a pipe: with pipefail, `swapon | grep -q` can
-# fail when grep exits early, and a second swap file would be made.
-if ! grep -q . <<<"$(swapon --show)"; then
+if [[ -z "$(swapon --show)" ]]; then
   fallocate -l "${SWAP_SIZE:-2G}" /swapfile
   chmod 600 /swapfile
   mkswap /swapfile

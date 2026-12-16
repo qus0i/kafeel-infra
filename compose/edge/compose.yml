@@ -29,6 +29,11 @@ services:
     environment:
       # "apikey: secret" pairs; kept out of livekit.yaml so the file has no secrets.
       LIVEKIT_KEYS: ${LIVEKIT_KEYS:?set LIVEKIT_KEYS in edge.env}
+      # Embedded TURN over UDP 3478 for phones behind strict NAT. Needs the real
+      # domain: rtc.<domain> is DNS only, so it points straight at this server.
+      # These override the turn: section of livekit.yaml.
+      LIVEKIT_TURN_ENABLED: ${LIVEKIT_TURN_ENABLED:-false}
+      LIVEKIT_TURN_DOMAIN: ${LIVEKIT_TURN_DOMAIN:-}
     volumes:
       - ../../livekit/livekit.yaml:/etc/livekit.yaml:ro
     ports:
@@ -36,6 +41,8 @@ services:
       - "7881:7881/tcp"
       - "7882:7882/udp"
       - "3478:3478/udp"
+      # TURN relay ports (turn.relay_range_* in livekit.yaml); unused while TURN is off.
+      - "30000-30099:30000-30099/udp"
     networks: [edge]
 
   uptime-kuma:
@@ -43,6 +50,10 @@ services:
     restart: unless-stopped
     volumes:
       - uptime_kuma:/app/data
+    ports:
+      # Localhost only: for the SSH tunnel (set up the admin account before the
+      # domain points here) and for the backup scripts' success pings.
+      - "127.0.0.1:3001:3001"
     networks: [edge]
 
 networks:

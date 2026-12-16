@@ -7,11 +7,12 @@
 source "$(dirname "$0")/lib.sh"
 
 require_env "${1:-}"
-# shellcheck disable=SC1090,SC1091
-source "${BACKUP_CONFIG:-/etc/kafeel/backup.env}"
+load_backup_config
 : "${BACKUP_REMOTE:?}" "${FILES_REMOTE_PREFIX:?}"
 
 src="$FILES_REMOTE_PREFIX-$ENV_NAME"
 log "copying $src to backup"
 rclone copy "$src" "$BACKUP_REMOTE/files/$ENV_NAME" --fast-list
 log "files backup done"
+push_var="PUSH_URL_FILES_${ENV_NAME^^}"
+report_ok "${!push_var:-}"
