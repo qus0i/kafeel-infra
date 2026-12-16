@@ -309,7 +309,8 @@ after the switch, at `https://status.<domain>`.
    "Backup DB production", "Backup files production", "Backup DB staging".
    Copy each push URL, change the host to `http://127.0.0.1:3001`, and put it
    in `/etc/kafeel/backup.env` as `PUSH_URL_DB_PRODUCTION`,
-   `PUSH_URL_FILES_PRODUCTION`, `PUSH_URL_DB_STAGING`. A backup that fails or
+   `PUSH_URL_FILES_PRODUCTION`, `PUSH_URL_DB_STAGING`, each in single quotes
+   (the file is read by bash and the URL contains `&`). A backup that fails or
    does not run then raises an alert the next day.
 4. Kuma lives on the same server, so it cannot report that the server itself
    is down. Add one outside check as well: a free UptimeRobot (or similar)
