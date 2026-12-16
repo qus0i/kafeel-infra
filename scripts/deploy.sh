@@ -16,7 +16,7 @@ if [[ "$ENV_NAME" == "production" ]]; then
     || die "fix the errors above first (scripts/check-env.sh production)"
 fi
 
-API_IMAGE="$(sed -n 's/^API_IMAGE=//p' "$ENV_FILE")"
+API_IMAGE="$(get_env_var "$ENV_FILE" API_IMAGE)"
 if [[ "$API_IMAGE" == */* ]]; then
   log "pulling $TAG for $ENV_NAME"
   app_compose --profile migrate pull api migrate

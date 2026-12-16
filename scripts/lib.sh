@@ -20,7 +20,7 @@ require_env() {
 
   # POSTGRES_PASSWORD is placed inside DATABASE_URL, so it must not need URL encoding.
   local pw
-  pw="$(sed -n 's/^POSTGRES_PASSWORD=//p' "$ENV_FILE")"
+  pw="$(get_env_var "$ENV_FILE" POSTGRES_PASSWORD)"
   [[ "$pw" =~ ^[A-Za-z0-9._~-]+$ ]] \
     || die "POSTGRES_PASSWORD in $ENV_FILE must use only letters, digits and . _ ~ - (try: openssl rand -hex 32)"
 }
@@ -29,9 +29,16 @@ app_compose() {
   docker compose -p "$PROJECT" -f "$APP_COMPOSE" --env-file "$ENV_FILE" "$@"
 }
 
-# get_env_var <file> <name>: prints the value of NAME=... in an env file (empty if absent).
+# get_env_var <file> <name>: prints the value of NAME=... in an env file (empty if
+# absent). Like Compose, a value wrapped in matching single or double quotes is
+# read without them.
 get_env_var() {
-  sed -n "s/^$2=//p" "$1" | tail -n 1
+  local v
+  v="$(sed -n "s/^$2=//p" "$1" | tail -n 1)"
+  if [[ ${#v} -ge 2 && ( "$v" == \'*\' || "$v" == \"*\" ) ]]; then
+    v="${v:1:${#v}-2}"
+  fi
+  printf '%s\n' "$v"
 }
 
 # set_env_var <file> <name> <value>: replaces NAME=... in an env file, or appends it.
