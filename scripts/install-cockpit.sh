@@ -32,7 +32,8 @@ systemctl daemon-reload
 systemctl enable --now cockpit.socket
 systemctl restart cockpit.socket
 
-if ss -ltnH 'sport = :9090' | grep -qv '127.0.0.1:9090'; then
+listening="$(ss -ltnH 'sport = :9090')"
+if [[ -n "$listening" ]] && grep -qv '127.0.0.1:9090' <<<"$listening"; then
   die "cockpit is listening on something other than 127.0.0.1:9090"
 fi
 log "cockpit ready on 127.0.0.1:9090 (tunnel: ssh -N -L 9090:127.0.0.1:9090 <server>)"

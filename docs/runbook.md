@@ -2,8 +2,8 @@
 
 Steps to take a fresh VPS to a running staging and production. Each step lists
 what must exist first. Section 2 (hardening) was run on the first server on
-2026-12-09; the rest
-waits for the domain.
+2026-12-09 and staging runs on temporary sslip.io names; production and the
+switch to the real domain are section 13.
 
 ## 1. Accounts and DNS (Cloudflare)
 
@@ -25,7 +25,11 @@ waits for the domain.
    Save the two files on the server as `/opt/kafeel/certs/origin.pem` and
    `/opt/kafeel/certs/origin-key.pem` (`chmod 600`).
 5. R2: create buckets `kafeel-files-staging`, `kafeel-files-production` and
-   `kafeel-backups`, and an R2 API token for rclone limited to them.
+   `kafeel-backups` (done 2026-12-09), and an R2 API token for the backups
+   (section 5).
+6. Before switching, run `scripts/use-domain.sh <domain> --check` on the
+   server: it checks the certificate and the DNS records and changes nothing.
+   The switch itself is section 13.
 
 ## 2. Server hardening (Ubuntu 24.04)
 
@@ -71,9 +75,10 @@ nano compose/edge/edge.env
 docker compose -p kafeel-edge -f compose/edge/compose.yml --env-file compose/edge/edge.env up -d
 ```
 
-Open `https://status.<domain>`, create the Uptime Kuma admin account straight
-away, and add monitors for `https://api.<domain>/health` and
-`https://staging-api.<domain>/health`.
+Uptime Kuma's first visit creates its admin account, so create it through an
+SSH tunnel **before** the domain points at the server (then nobody else can):
+`ssh -N -L 3001:127.0.0.1:3001 kafeel-vps` and open `http://localhost:3001`.
+Monitors and alerts: section 12.
 
 ## 4. Application environments
 
@@ -100,12 +105,32 @@ later signs every user out. Admin accounts exist only through
 ```bash
 age-keygen -o kafeel-backup-key.txt     # on YOUR computer, not the server
 # keep that file safe (password manager); copy only the public key (age1...)
+sudo mkdir -p /etc/kafeel
 sudo cp scripts/backup.env.example /etc/kafeel/backup.env && sudo chmod 600 /etc/kafeel/backup.env
-sudo nano /etc/kafeel/backup.env
-sudo rclone config                      # remote "r2", type s3, provider Cloudflare
-sudo scripts/backup-db.sh production    # test once by hand
+sudo nano /etc/kafeel/backup.env        # age public key + the three R2_* values
+sudo scripts/backup-db.sh staging       # test once by hand (works before production exists)
 sudo cp cron/kafeel.cron /etc/cron.d/kafeel
 ```
+
+The R2 token: Cloudflare → R2 → Manage API tokens → Create Account API token,
+permission **Object Read & Write**, "Apply to specific buckets only":
+`kafeel-backups`, `kafeel-files-production`, `kafeel-files-staging`. Copy the
+Access Key ID and Secret Access Key (shown once) straight into
+`/etc/kafeel/backup.env` as `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`, and
+the account id as `R2_ACCOUNT_ID`. The scripts build the rclone remote `r2`
+from these, so there is no `rclone config` step and no other copy of the keys.
+None of this needs the domain.
+
+What is backed up, and where:
+
+| What | How | Kept |
+| --- | --- | --- |
+| Production and staging databases | nightly `pg_dump`, encrypted with age, to `kafeel-backups/db/<env>/` | newest 14 each |
+| Receipt images (production) | nightly `rclone copy` to `kafeel-backups/files/production/` | copies are never deleted by the copy |
+| Whole server disk | Contabo Auto Backup (paid add-on, on) | Contabo's schedule |
+
+The age private key is the only way to read the database backups: keep it in
+the password manager and on a second device, never on the server.
 
 Once a month, restore the latest production backup into staging and check the
 app works against it:
@@ -124,8 +149,13 @@ pnpm --filter @kafeel/files-worker exec wrangler secret put FILES_SIGNING_KEY --
 pnpm --filter @kafeel/files-worker deploy:staging
 ```
 
+Production is the same with `--env production` and a new key (never the
+staging one). It can be deployed before the domain exists; it then answers on
+its `workers.dev` address until the custom domain is added.
+
 Then in Cloudflare → Workers → `kafeel-files-staging` → Settings → Domains,
-add the custom domain `staging-files.<domain>`. Put the same key and
+add the custom domain `staging-files.<domain>` (and `files.<domain>` on
+`kafeel-files-production`). Put the same key and
 `FILES_URL=https://staging-files.<domain>` in `compose/app/staging.api.env`
 and redeploy the API. Check: `curl https://staging-files.<domain>/health`.
 
@@ -190,8 +220,14 @@ tokens and close rooms:
 - Redeploy the API. Check: in the sponsor app open a worker, "Ask to see screen";
   the worker accepts; the sponsor sees her screen; either side stops it.
 - Nothing is recorded: there is no Egress service, and the API never asks for one.
-- Media uses ports 7881/tcp, 7882/udp (and 3478/udp once TURN is on); keep them
-  open in ufw.
+- Media uses ports 7881/tcp, 7882/udp, and once TURN is on 3478/udp plus the
+  relay ports 30000-30099/udp; keep them open in ufw (`bootstrap-vps.sh` opens
+  them; on the first server add the relay range by hand:
+  `sudo ufw allow 30000:30099/udp`).
+- TURN (a relay for phones on strict mobile networks) is turned on by
+  `scripts/use-domain.sh`: it needs `rtc.<domain>` to point at the server.
+  Check after the switch with a phone on mobile data, or with
+  https://livekit.io/connection-test (needs a token from the API).
 
 ## 10. Push notifications (Firebase) and store pages
 
@@ -255,6 +291,56 @@ bank and tax filled in):
 Keep `BILLING_GATEWAY=none` in production: store builds must not offer any
 other way to pay.
 
+## 12. Monitoring (Uptime Kuma)
+
+Uptime Kuma runs in the edge stack. Open it through the tunnel
+(`ssh -N -L 3001:127.0.0.1:3001 kafeel-vps`, then `http://localhost:3001`) or,
+after the switch, at `https://status.<domain>`.
+
+1. Settings → Notifications → add one: Telegram (a bot from @BotFather and the
+   chat id) or email (SMTP, e.g. Resend's SMTP once the domain is verified).
+   Tick "Default enabled".
+2. HTTP monitors, every 60 s, alert after 3 failures:
+   - `https://api.<domain>/health` (production)
+   - `https://staging-api.<domain>/health`
+   - `https://files.<domain>/health` (files Worker)
+   - `https://rtc.<domain>` (LiveKit answers "OK")
+3. Push monitors, heartbeat interval 90000 s (25 hours), one per nightly job:
+   "Backup DB production", "Backup files production", "Backup DB staging".
+   Copy each push URL, change the host to `http://127.0.0.1:3001`, and put it
+   in `/etc/kafeel/backup.env` as `PUSH_URL_DB_PRODUCTION`,
+   `PUSH_URL_FILES_PRODUCTION`, `PUSH_URL_DB_STAGING`. A backup that fails or
+   does not run then raises an alert the next day.
+4. Kuma lives on the same server, so it cannot report that the server itself
+   is down. Add one outside check as well: a free UptimeRobot (or similar)
+   HTTP monitor on `https://api.<domain>/health`, alerting the same email.
+
+## 13. Going live with the domain (switch day)
+
+Order matters: each step needs the ones before it.
+
+1. Domain bought in Cloudflare; section 1 done (DNS records, Full (strict),
+   origin certificate on the server). `ACME_EMAIL` set in `edge.env`.
+2. `scripts/use-domain.sh <domain> --check` passes.
+3. Production files Worker deployed with its own key, custom domains
+   `files.<domain>` and `staging-files.<domain>` added (section 6).
+4. `scripts/use-domain.sh <domain>`: Caddy moves to the domain, TURN goes on,
+   the API URLs move, the edge stack and the APIs restart. Old env files are
+   kept as `*.bak-<time>`. The sslip.io names stop working, so test APKs built
+   against them need a rebuild with `EXPO_PUBLIC_API_URL=https://staging-api.<domain>`.
+5. Resend sending domain `mail.<domain>`, Google OAuth client with the
+   redirect URIs, Apple keys (section 7), store notification URLs (section 11).
+6. Production env files from the examples (section 4), every secret new, then
+   `scripts/check-env.sh production` until it shows 0 errors. It runs again
+   automatically on every production deploy.
+7. Deploy the tag already tested on staging:
+   `scripts/deploy.sh production sha-xxxxxxx`, then
+   `scripts/create-admin.sh production <email> "<name>"`.
+8. Backups (section 5) and monitors (section 12). Run
+   `sudo scripts/backup-db.sh production` once by hand and see it in R2.
+9. EAS production builds with `EXPO_PUBLIC_API_URL=https://api.<domain>`
+   (kafeel-platform `docs/test-builds.md`).
+
 ## Before the domain exists (temporary staging)
 
 Until the real domain is bought, staging runs on free `sslip.io` names that point
@@ -276,8 +362,8 @@ curl -fsS https://staging-api.<DOMAIN>/health
 ```
 
 Uptime Kuma is not exposed in this mode (its first visit creates the admin).
-When the domain is ready: do section 1, set `DOMAIN` and `CADDYFILE=Caddyfile`
-in edge.env, update `BETTER_AUTH_URL`, and restart the edge stack.
+When the domain is ready: section 13 (`scripts/use-domain.sh` does the edge
+and URL changes).
 
 ## Admin panels (Portainer + Cockpit)
 
@@ -315,5 +401,8 @@ take over deploys and the reverse proxy).
 
 - Allow 443/tcp only from Cloudflare's IP ranges for the proxied hosts (rtc
   needs to stay open, so this means splitting rtc onto its own port or IP).
-- Turn on LiveKit's embedded TURN (`livekit/livekit.yaml`) once the domain is
-  known.
+- TURN over TLS (port 5349 or 443) for networks that block all UDP and every
+  port but 443. It needs a public certificate for `rtc.<domain>` inside the
+  LiveKit container; ICE over TCP 7881 covers most of these networks already.
+- Cloudflare Access (free for up to 50 users) in front of `status.<domain>`,
+  so only you can open the Uptime Kuma login page.

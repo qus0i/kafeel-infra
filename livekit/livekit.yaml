@@ -7,10 +7,18 @@ rtc:
   udp_port: 7882
   use_external_ip: true
 turn:
-  # Embedded TURN helps workers on restrictive mobile networks. Turn it on once
-  # the real domain is known: set enabled: true and domain: rtc.<domain>.
+  # Embedded TURN helps workers on restrictive mobile networks. It is switched
+  # on from compose/edge/edge.env (LIVEKIT_TURN_ENABLED / LIVEKIT_TURN_DOMAIN),
+  # so this file stays the same for every domain. UDP only: TURN over TLS
+  # would need its own certificate on another port, and ICE over TCP 7881
+  # already covers networks that block UDP.
   enabled: false
   udp_port: 3478
+  # Relay ports. LiveKit runs in a Docker bridge network, so the range is
+  # published in compose/edge/compose.yml: keep the two in step. 100 ports is
+  # far more than a handful of simultaneous screen shares need.
+  relay_range_start: 30000
+  relay_range_end: 30099
 room:
   # Rooms exist only while the API says so: it creates one when the worker
   # accepts and deletes it when either side ends, so an old token cannot

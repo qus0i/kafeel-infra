@@ -11,6 +11,11 @@ TAG="${2:-}"
 
 export API_TAG="$TAG"
 
+if [[ "$ENV_NAME" == "production" ]]; then
+  "$INFRA_DIR/scripts/check-env.sh" production \
+    || die "fix the errors above first (scripts/check-env.sh production)"
+fi
+
 API_IMAGE="$(sed -n 's/^API_IMAGE=//p' "$ENV_FILE")"
 if [[ "$API_IMAGE" == */* ]]; then
   log "pulling $TAG for $ENV_NAME"
