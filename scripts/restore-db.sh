@@ -10,8 +10,7 @@ require_env "${1:-}"
 FILE="${2:-}"
 KEY="${3:-}"
 [[ -n "$FILE" && -f "$KEY" ]] || die "usage: restore-db.sh <env> <backup-name> <age-identity-file>"
-# shellcheck disable=SC1090,SC1091
-source "${BACKUP_CONFIG:-/etc/kafeel/backup.env}"
+load_backup_config
 : "${BACKUP_REMOTE:?}"
 
 src_env="$(sed -E 's/^db-(staging|production)-.*/\1/' <<<"$FILE")"

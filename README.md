@@ -10,7 +10,8 @@ compose/
   app/    Postgres 17 + API. Runs twice: kafeel-staging and kafeel-production.
 caddy/    Caddyfile: api., staging-api., status., rtc. subdomains
 livekit/  LiveKit config (no secrets; keys come from the environment)
-scripts/  bootstrap-vps, deploy, backup-db, backup-files, restore-db
+scripts/  bootstrap-vps, deploy, backup-db, backup-files, restore-db,
+          check-env (pre-production check), use-domain (switch to the real domain)
 cron/     Nightly backup schedule
 docs/     Server setup runbook
 ```
@@ -41,6 +42,8 @@ key is kept off the server.
 | First-time server setup | see [docs/runbook.md](docs/runbook.md) |
 | Deploy an API version | `scripts/deploy.sh staging <tag>` |
 | Backup now | `sudo scripts/backup-db.sh production` |
+| Check production env files | `scripts/check-env.sh production` |
+| Move to the real domain | `scripts/use-domain.sh <domain> --check`, then without `--check` |
 | Monthly restore test | `scripts/restore-db.sh staging <backup-name> <age-key-file>` |
 | Logs | `docker compose -p kafeel-production -f compose/app/compose.yml --env-file compose/app/production.env logs -f api` |
 
