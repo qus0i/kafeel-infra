@@ -17,12 +17,20 @@
 
 api.{$DOMAIN} {
 	import common
-	reverse_proxy api-production:3000
+	reverse_proxy api-production:3000 {
+		# The connecting address, replacing whatever the visitor wrote: the API
+		# reads only this header for its rate limits.
+		header_up X-Forwarded-For {client_ip}
+	}
 }
 
 staging-api.{$DOMAIN} {
 	import common
-	reverse_proxy api-staging:3000
+	reverse_proxy api-staging:3000 {
+		# The connecting address, replacing whatever the visitor wrote: the API
+		# reads only this header for its rate limits.
+		header_up X-Forwarded-For {client_ip}
+	}
 }
 
 rtc.{$DOMAIN} {

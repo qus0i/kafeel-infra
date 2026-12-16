@@ -106,7 +106,9 @@ systemctl enable --now fail2ban
 systemctl restart fail2ban
 
 echo "== swap (${SWAP_SIZE:-2G})"
-if ! swapon --show | grep -q .; then
+# grep reads a here-string, not a pipe: with pipefail, `swapon | grep -q` can
+# fail when grep exits early, and a second swap file would be made.
+if ! grep -q . <<<"$(swapon --show)"; then
   fallocate -l "${SWAP_SIZE:-2G}" /swapfile
   chmod 600 /swapfile
   mkswap /swapfile

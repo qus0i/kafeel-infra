@@ -279,6 +279,13 @@ Uptime Kuma is not exposed in this mode (its first visit creates the admin).
 When the domain is ready: do section 1, set `DOMAIN` and `CADDYFILE=Caddyfile`
 in edge.env, update `BETTER_AUTH_URL`, and restart the edge stack.
 
+Before that restart, compare the `trusted_proxies` list at the top of
+`caddy/Caddyfile` with <https://www.cloudflare.com/ips/> (it rarely changes) and
+add any new range. Caddy believes the visitor address that Cloudflare sends
+(`CF-Connecting-IP`) only from those ranges, and the API's sign-in limits count
+per visitor address: a missing range would make visitors coming through it
+share one limit. Check it again once a year.
+
 ## Admin panels (Portainer + Cockpit)
 
 Two web panels, both bound to `127.0.0.1` on the server, so the only way in is
