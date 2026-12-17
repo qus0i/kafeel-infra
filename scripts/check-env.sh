@@ -82,6 +82,13 @@ if [[ "$ENV_NAME" == "production" ]]; then
   fi
 fi
 
+# The edge stack (Caddy, LiveKit) serves both environments. A floating LiveKit
+# tag would change the media server on any restart that pulls.
+if [[ -f "$EDGE_FILE" && "$(get_env_var "$EDGE_FILE" LIVEKIT_VERSION)" == "latest" ]]; then
+  msg="compose/edge/edge.env: LIVEKIT_VERSION is latest; set a release such as v1.13.11 (runbook section 9)"
+  if [[ "$ENV_NAME" == "production" ]]; then err "$msg"; else warn "$msg"; fi
+fi
+
 # Optional features: only a note when off.
 [[ -n "$(val GOOGLE_CLIENT_ID)" ]] || warn "Google sign-in is off (GOOGLE_CLIENT_ID empty)"
 [[ -n "$(val AZURE_TRANSLATOR_KEY)" ]] || warn "chat translation is off (AZURE_TRANSLATOR_KEY empty)"

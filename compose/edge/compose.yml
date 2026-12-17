@@ -23,7 +23,7 @@ services:
     networks: [edge]
 
   livekit:
-    image: livekit/livekit-server:${LIVEKIT_VERSION:-latest}
+    image: livekit/livekit-server:${LIVEKIT_VERSION:-v1.13.11}
     restart: unless-stopped
     command: --config /etc/livekit.yaml
     environment:

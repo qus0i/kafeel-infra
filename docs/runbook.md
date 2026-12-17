@@ -224,6 +224,15 @@ tokens and close rooms:
   relay ports 30000-30099/udp; keep them open in ufw (`bootstrap-vps.sh` opens
   them; on the first server add the relay range by hand:
   `sudo ufw allow 30000:30099/udp`).
+- The LiveKit version is pinned by `LIVEKIT_VERSION` in `compose/edge/edge.env`
+  (`scripts/check-env.sh` refuses `latest` for production). To upgrade, read
+  the release notes (github.com/livekit/livekit/releases), set the new
+  version, then on staging check screen sharing as above:
+
+  ```bash
+  docker compose -p kafeel-edge -f compose/edge/compose.yml --env-file compose/edge/edge.env pull livekit
+  docker compose -p kafeel-edge -f compose/edge/compose.yml --env-file compose/edge/edge.env up -d livekit
+  ```
 - TURN (a relay for phones on strict mobile networks) is turned on by
   `scripts/use-domain.sh`: it needs `rtc.<domain>` to point at the server.
   Check after the switch with a phone on mobile data, or with
