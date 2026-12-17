@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Create an admin account. Admins sign in through the sponsor app and never come
-# from public sign-up; the first sign-in sets up the authenticator app (runbook 4).
+# Create an admin account for the admin app. Admins never come from public sign-up.
 #   scripts/create-admin.sh production admin@example.com "Admin Name"
 # Asks for the password (at least 12 characters) on the terminal.
 # shellcheck source=scripts/lib.sh
