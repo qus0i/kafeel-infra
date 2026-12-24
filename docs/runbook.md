@@ -341,8 +341,11 @@ Order matters: each step needs the ones before it.
    `files.<domain>` and `staging-files.<domain>` added (section 6).
 4. `scripts/use-domain.sh <domain>`: Caddy moves to the domain, TURN goes on,
    the API URLs move, the edge stack and the APIs restart. Old env files are
-   kept as `*.bak-<time>`. The sslip.io names stop working, so test APKs built
-   against them need a rebuild with `EXPO_PUBLIC_API_URL=https://staging-api.<domain>`.
+   kept as `*.bak-<time>`. The sslip.io names stop working, so set
+   `EXPO_PUBLIC_API_URL=https://staging-api.<domain>` in EAS (`preview`) and send
+   an over-the-air update (section 14): it does not go through our server, so
+   test phones get the new address. Test APKs from before section 14 existed
+   need a rebuild.
 5. Resend sending domain `mail.<domain>`, Google OAuth client with the
    redirect URIs, Apple keys (section 7), store notification URLs (section 11).
 6. Production env files from the examples (section 4), every secret new, then
@@ -354,7 +357,26 @@ Order matters: each step needs the ones before it.
 8. Backups (section 5) and monitors (section 12). Run
    `sudo scripts/backup-db.sh production` once by hand and see it in R2.
 9. EAS production builds with `EXPO_PUBLIC_API_URL=https://api.<domain>`
-   (kafeel-platform `docs/test-builds.md`).
+   (kafeel-platform `docs/test-builds.md`), then publish them (section 14).
+
+## 14. App updates
+
+People who have the apps get changes without uninstalling. How to send one, what
+kind it is and how to undo it: kafeel-platform `docs/app-updates.md`. The server
+side, once per environment:
+
+1. `openssl rand -base64 32` → `RELEASE_TOKEN` in `compose/app/<env>.api.env`,
+   and the same value in the operator's secrets folder (the release command on
+   the operator's computer needs it). Redeploy the API.
+2. Deploy the files Worker again (section 6): it serves the APK files, from
+   `apk/<app>/<version>.apk` in the environment's bucket.
+3. Check:
+   `curl "https://<api host>/v1/releases/latest?app=worker&platform=android"`
+   answers `{"release":null}` before the first build is published, and
+   `https://<api host>/download/worker` leads to the newest APK after it.
+
+Deploy the API before sending an update that needs it. Changing the token breaks
+nothing on phones; only the release command needs the new value.
 
 ## Before the domain exists (temporary staging)
 

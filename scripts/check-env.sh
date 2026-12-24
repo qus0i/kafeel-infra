@@ -48,6 +48,11 @@ secret="$(val BETTER_AUTH_SECRET)"
 ((${#secret} >= 32)) || err "BETTER_AUTH_SECRET must be at least 32 characters (openssl rand -base64 32)"
 [[ "$(val BETTER_AUTH_URL)" == https://* ]] || err "BETTER_AUTH_URL must start with https://"
 
+# Sending app updates (runbook section 14)
+token="$(val RELEASE_TOKEN)"
+[[ -z "$token" ]] || ((${#token} >= 32)) || err "RELEASE_TOKEN must be at least 32 characters (openssl rand -base64 32)"
+[[ -n "$token" ]] || warn "RELEASE_TOKEN is empty: no update notifications, and new app builds cannot be published"
+
 # Pairs that only work together
 pair FILES_URL FILES_SIGNING_KEY
 pair GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET
@@ -71,7 +76,7 @@ if [[ "$ENV_NAME" == "production" ]]; then
   staging_api="$APP_DIR/staging.api.env"
   staging_env="$APP_DIR/staging.env"
   if [[ -f "$staging_api" ]]; then
-    for key in BETTER_AUTH_SECRET FILES_SIGNING_KEY; do
+    for key in BETTER_AUTH_SECRET FILES_SIGNING_KEY RELEASE_TOKEN; do
       v="$(val "$key")"
       [[ -z "$v" || "$v" != "$(get_env_var "$staging_api" "$key")" ]] || err "$key is the same as staging"
     done
