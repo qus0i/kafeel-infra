@@ -98,6 +98,7 @@ fi
 [[ -n "$(val GOOGLE_CLIENT_ID)" ]] || warn "Google sign-in is off (GOOGLE_CLIENT_ID empty)"
 [[ -n "$(val AZURE_TRANSLATOR_KEY)" ]] || warn "chat translation is off (AZURE_TRANSLATOR_KEY empty)"
 [[ -n "$(val GOOGLE_TRANSLATE_API_KEY)" ]] || warn "Oromo/Twi translation is off (GOOGLE_TRANSLATE_API_KEY empty)"
+[[ -n "$(val GEMINI_API_KEY)" ]] || warn "listening to chat messages is off (GEMINI_API_KEY empty)"
 [[ -n "$(val APPLE_APP_ID)" ]] || warn "App Store subscriptions are off (APPLE_APP_ID empty)"
 [[ -n "$(val GOOGLE_PLAY_SERVICE_ACCOUNT)" ]] || warn "Google Play subscriptions are off (GOOGLE_PLAY_SERVICE_ACCOUNT empty)"
 [[ -n "$(val APPLE_TEAM_ID)" ]] || warn "Apple token revoke on account deletion is off (APPLE_TEAM_ID empty)"

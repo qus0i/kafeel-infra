@@ -190,21 +190,32 @@ Set these in each `compose/app/<env>.api.env`, then redeploy the API.
   the key's Key ID and the `.p8` text (one line, `\n` for line breaks) in
   `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, then redeploy the API.
 
-## 8. Chat translation
+## 8. Chat translation and listening
 
 Set these in each `compose/app/<env>.api.env`, then redeploy the API. Without
-them messages are delivered untranslated.
+them messages are delivered untranslated and the app has no listen button.
 
 - **Azure Translator**: in the Azure portal create a "Translator" resource,
   pricing tier F0 (free, 2 million characters a month), region e.g. "West
   Europe". From "Keys and Endpoint" copy Key 1 to `AZURE_TRANSLATOR_KEY` and the
   location to `AZURE_TRANSLATOR_REGION` (e.g. `westeurope`).
-- **Google Translate** (Oromo and Twi only): in the Google Cloud project enable
+- **Google Translate** (Oromo and Twi, and every language while there is no
+  Azure key): in the Google Cloud project enable
   "Cloud Translation API", then Credentials → Create credentials → API key,
   restricted to that API. Put it in `GOOGLE_TRANSLATE_API_KEY`. Billing must be
   on; the first 500,000 characters a month are free.
+- **Listen button** (Gemini text-to-speech): in the same Google Cloud project
+  enable "Generative Language API" (Gemini API) and create a second API key
+  restricted to it. Put it in `GEMINI_API_KEY`. The project must have billing on
+  (the paid tier): on the free tier Google may use the texts, which are private
+  messages, to improve its products. Price from 1 January 2027: 18 USD per
+  million audio tokens at 25 tokens a second, so about 2 USD per 1,000 short
+  messages listened to. Voices: Arabic, English, Amharic, Tigrinya, Luganda and
+  Twi; no button for Oromo and Kirundi.
+- Set a budget alert on the project (Billing, Budgets & alerts).
 - Check: send a chat message between an Arabic-language sponsor and an
-  English-language worker; the worker sees it in English with "Show original".
+  English-language worker; the worker sees it only in English, and the speaker
+  button reads it aloud.
 - Real-time messages use a WebSocket at `/realtime` on the API host; Caddy and
   Cloudflare pass it through without extra settings.
 
