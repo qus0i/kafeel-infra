@@ -206,8 +206,14 @@ them messages are delivered untranslated and the app has no listen button.
   on; the first 500,000 characters a month are free.
 - **Listen button** (Gemini text-to-speech): in the same Google Cloud project
   enable "Generative Language API" (Gemini API) and create a second API key
-  restricted to it. Put it in `GEMINI_API_KEY`. The project must have billing on
-  (the paid tier): on the free tier Google may use the texts, which are private
+  restricted to it. Google binds Gemini keys to a service account: choose
+  "Create new account" and give it no roles. Do not pick the Firebase one, which
+  has wide permissions. Put the key (it starts with `AQ.`) in `GEMINI_API_KEY`.
+  Gemini is prepaid: buy credit for the project's billing account at
+  <https://aistudio.google.com/billing> (at least 5 USD, not refundable, valid
+  for 12 months, auto-reload optional). Without credit every call answers 402, so
+  leave `GEMINI_API_KEY` empty until then: the key alone makes the button show.
+  Never use the free tier: there Google may use the texts, which are private
   messages, to improve its products. Price from 1 January 2027: 18 USD per
   million audio tokens at 25 tokens a second, so about 2 USD per 1,000 short
   messages listened to. Voices: Arabic, English, Amharic, Tigrinya, Luganda and
